@@ -1,0 +1,33 @@
+services:
+  tn-diag:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tn-diag:local
+    container_name: tn-diag
+    environment:
+      DIAG_API_HOST: 0.0.0.0
+      DIAG_API_PORT: "18080"
+      DIAG_DEFAULT_MODE: raw
+      TN_PORT: "21101"
+      TN_STATE_DIR: /var/lib/tn-diag
+      DIAG_MAIN_BIN: /app/bin/tn_main
+      DIAG_PACKER_BIN: /app/bin/tn_packer
+    ports:
+      - "18080:18080"
+    volumes:
+      - tn-diag-state:/var/lib/tn-diag
+    # The main program listens on a fixed local port and the packer keeps
+    # inherited descriptors after the main program exits, so we need a real
+    # PID namespace and a writable state volume rather than host networking.
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:18080/health', timeout=2).status == 200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  tn-diag-state:
